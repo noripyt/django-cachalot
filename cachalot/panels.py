@@ -17,11 +17,19 @@ class CachalotPanel(Panel):
 
     def __init__(self, *args, **kwargs):
         self.last_invalidation = None
+        self._initial_cachalot_enabled = cachalot_settings.CACHALOT_ENABLED
         super(CachalotPanel, self).__init__(*args, **kwargs)
 
     @property
     def enabled(self):
+        if getattr(self, 'from_store', False):
+            return super(CachalotPanel, self).enabled
         enabled = super(CachalotPanel, self).enabled
+        request = getattr(self.toolbar, 'request', None)
+        cookie_value = (request.COOKIES.get('djdt' + self.panel_id)
+                        if request is not None else None)
+        if cookie_value is None:
+            enabled = enabled and self._initial_cachalot_enabled
         if enabled:
             self.enable_instrumentation()
         else:
@@ -29,12 +37,14 @@ class CachalotPanel(Panel):
         return enabled
 
     def enable_instrumentation(self):
-        settings.CACHALOT_ENABLED = True
-        cachalot_settings.reload()
+        if not cachalot_settings.CACHALOT_ENABLED:
+            settings.CACHALOT_ENABLED = True
+            cachalot_settings.reload()
 
     def disable_instrumentation(self):
-        settings.CACHALOT_ENABLED = False
-        cachalot_settings.reload()
+        if cachalot_settings.CACHALOT_ENABLED:
+            settings.CACHALOT_ENABLED = False
+            cachalot_settings.reload()
 
     def process_request(self, request):
         self.collect_invalidations()
