@@ -307,6 +307,23 @@ class APITestCase(TestUtilsMixin, TransactionTestCase):
         with cachalot_disabled() and self.assertNumQueries(1):
             list(qs.all())
 
+    def test_cachalot_disabled_restores_on_exception(self):
+        with self.assertRaises(RuntimeError):
+            with cachalot_disabled():
+                raise RuntimeError('boom')
+        self.assert_query_cached(Test.objects.all())
+
+    def test_cachalot_disabled_nested_exception(self):
+        with cachalot_disabled():
+            with self.assertRaises(RuntimeError):
+                with cachalot_disabled():
+                    raise RuntimeError('boom')
+            with self.assertNumQueries(1):
+                list(Test.objects.all())
+            with self.assertNumQueries(1):
+                list(Test.objects.all())
+        self.assert_query_cached(Test.objects.all())
+
 
 class CommandTestCase(TransactionTestCase):
     multi_db = True
