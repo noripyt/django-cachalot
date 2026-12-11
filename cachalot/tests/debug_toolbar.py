@@ -3,6 +3,9 @@ from bs4 import BeautifulSoup
 from django.conf import settings
 from django.test import LiveServerTestCase, override_settings
 
+from ..settings import cachalot_settings
+from .models import Test
+
 
 @override_settings(DEBUG=True)
 class DebugToolbarTestCase(LiveServerTestCase):
@@ -39,3 +42,28 @@ class DebugToolbarTestCase(LiveServerTestCase):
         panel_response = self.client.get(panel_url)
         self.assertEqual(panel_response.status_code, 200)
         # TODO: Check that the displayed data is correct.
+
+    @override_settings(CACHALOT_ENABLED=False)
+    def test_cachalot_disabled_not_overridden(self):
+        response = self.client.get('/')
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(settings.CACHALOT_ENABLED)
+        self.assertFalse(cachalot_settings.CACHALOT_ENABLED)
+        with self.assertNumQueries(1):
+            list(Test.objects.all())
+        with self.assertNumQueries(1):
+            list(Test.objects.all())
+
+    @override_settings(CACHALOT_ENABLED=False)
+    def test_cachalot_panel_cookie_toggle(self):
+        self.client.cookies['djdtCachalotPanel'] = 'on'
+        response = self.client.get('/')
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(settings.CACHALOT_ENABLED)
+        self.assertTrue(cachalot_settings.CACHALOT_ENABLED)
+
+        self.client.cookies['djdtCachalotPanel'] = 'off'
+        response = self.client.get('/')
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(settings.CACHALOT_ENABLED)
+        self.assertFalse(cachalot_settings.CACHALOT_ENABLED)
