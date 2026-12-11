@@ -149,7 +149,11 @@ def cachalot_disabled(all_queries: bool = False):
     :arg all_queries: Any query, including already evaluated queries, are re-evaluated.
     """
     was_enabled = getattr(LOCAL_STORAGE, "cachalot_enabled", cachalot_settings.CACHALOT_ENABLED)
+    was_disable_on_all = getattr(LOCAL_STORAGE, "disable_on_all", False)
     LOCAL_STORAGE.cachalot_enabled = False
     LOCAL_STORAGE.disable_on_all = all_queries
-    yield
-    LOCAL_STORAGE.cachalot_enabled = was_enabled
+    try:
+        yield
+    finally:
+        LOCAL_STORAGE.cachalot_enabled = was_enabled
+        LOCAL_STORAGE.disable_on_all = was_disable_on_all
