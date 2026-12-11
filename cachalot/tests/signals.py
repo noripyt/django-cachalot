@@ -123,3 +123,32 @@ class SignalsTestCase(TransactionTestCase):
             ('cachalot_test', DEFAULT_DB_ALIAS),
             ('cachalot_test', db_alias2)])
         post_invalidation.disconnect(receiver)
+
+    @skipIf(len(settings.DATABASES) == 1,
+            'We can’t change the DB used since there’s only one configured')
+    def test_invalidate_multi_db(self):
+        l = []
+
+        def receiver(sender, **kwargs):
+            l.append((sender, kwargs['db_alias']))
+
+        post_invalidation.connect(receiver)
+        try:
+            invalidate(Test)
+            expected = {('cachalot_test', db_alias)
+                        for db_alias in settings.DATABASES}
+            self.assertEqual(len(l), len(expected))
+            self.assertSetEqual(set(l), expected)
+
+            del l[:]
+            with transaction.atomic(using=DEFAULT_DB_ALIAS):
+                invalidate(Test)
+                expected_non_atomic = {
+                    ('cachalot_test', db_alias)
+                    for db_alias in settings.DATABASES
+                    if db_alias != DEFAULT_DB_ALIAS
+                }
+                self.assertSetEqual(set(l), expected_non_atomic)
+            self.assertSetEqual(set(l), expected)
+        finally:
+            post_invalidation.disconnect(receiver)

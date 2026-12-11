@@ -70,19 +70,16 @@ def invalidate(
     :arg db_alias: Alias from the Django ``DATABASES`` setting
     :returns: Nothing
     """
-    send_signal = False
     invalidated = set()
     for cache_alias, db_alias, tables in _cache_db_tables_iterator(
             list(_get_tables(tables_or_models)), cache_alias, db_alias):
         cache = cachalot_caches.get_cache(cache_alias, db_alias)
-        if not isinstance(cache, AtomicCache):
-            send_signal = True
         _invalidate_tables(cache, db_alias, tables)
-        invalidated.update(tables)
+        if not isinstance(cache, AtomicCache):
+            invalidated.update((table, db_alias) for table in tables)
 
-    if send_signal:
-        for table in invalidated:
-            post_invalidation.send(table, db_alias=db_alias)
+    for table, invalidated_db_alias in invalidated:
+        post_invalidation.send(table, db_alias=invalidated_db_alias)
 
 
 def get_last_invalidation(
