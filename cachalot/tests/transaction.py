@@ -1,8 +1,11 @@
+from unittest.mock import patch
+
+from cachalot.cache import cachalot_caches
 from cachalot.transaction import AtomicCache
 
 from django.contrib.auth.models import User
 from django.core.cache import cache
-from django.db import transaction, connection, IntegrityError
+from django.db import transaction, connection, IntegrityError, OperationalError
 from django.test import SimpleTestCase, skipUnlessDBFeature
 
 from .models import Test
@@ -190,6 +193,34 @@ class AtomicTestCase(TestUtilsMixin, FilteredTransactionTestCase):
                         '-- ' + Test._meta.db_table)  # Should invalidate Test.
         with self.assertNumQueries(1):
             list(Test.objects.all())
+
+    def test_exception_during_atomic_enter(self):
+        with patch.object(
+            connection, 'set_autocommit',
+            side_effect=OperationalError('db unavailable'),
+        ):
+            with self.assertRaises(OperationalError):
+                with transaction.atomic():
+                    pass
+        self.assertEqual(cachalot_caches.atomic_caches[connection.alias], [])
+
+        with self.assertNumQueries(1):
+            list(Test.objects.all())
+        with self.assertNumQueries(0):
+            list(Test.objects.all())
+
+    def test_exception_during_nested_atomic_enter(self):
+        with transaction.atomic():
+            with patch.object(
+                connection, 'savepoint',
+                side_effect=OperationalError('db unavailable'),
+            ):
+                with self.assertRaises(OperationalError):
+                    with transaction.atomic():
+                        pass
+            self.assertEqual(
+                len(cachalot_caches.atomic_caches[connection.alias]), 1)
+        self.assertEqual(cachalot_caches.atomic_caches[connection.alias], [])
 
 
 class AtomicCacheTestCase(SimpleTestCase):
