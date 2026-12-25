@@ -1,9 +1,10 @@
 from contextlib import contextmanager
-from typing import Any, Optional, Tuple, Union
+from typing import Optional, Type, Union
 
 from django.apps import apps
 from django.conf import settings
 from django.db import connections
+from django.db.models import Model
 
 from .cache import cachalot_caches
 from .settings import cachalot_settings
@@ -47,7 +48,7 @@ def _get_tables(tables_or_models):
 
 
 def invalidate(
-    *tables_or_models: Tuple[Union[str, Any], ...],
+    *tables_or_models: Union[str, Type[Model], Model],
     cache_alias: Optional[str] = None,
     db_alias: Optional[str] = None,
 ) -> None:
@@ -86,7 +87,7 @@ def invalidate(
 
 
 def get_last_invalidation(
-    *tables_or_models: Tuple[Union[str, Any], ...],
+    *tables_or_models: Union[str, Type[Model], Model],
     cache_alias: Optional[str] = None,
     db_alias: Optional[str] = None,
 ) -> float:

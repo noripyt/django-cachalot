@@ -8,7 +8,7 @@ from django.core.cache import DEFAULT_CACHE_ALIAS, caches
 from django.core.management import call_command
 from django.db import connection, transaction, DEFAULT_DB_ALIAS
 from django.template import engines
-from django.test import TransactionTestCase
+from django.test import SimpleTestCase, TransactionTestCase
 from jinja2.exceptions import TemplateSyntaxError
 
 from ..api import *
@@ -392,3 +392,17 @@ class CommandTestCase(TransactionTestCase):
         with self.assertNumQueries(1):
             with self.settings(CACHALOT_CACHE=self.cache_alias2):
                 self.assertListEqual(list(Test.objects.all()), [self.t1])
+
+
+class APITypeAnnotationsTestCase(SimpleTestCase):
+    def test_api_type_annotations(self):
+        from typing import Type, Union, get_type_hints
+        from django.db.models import Model
+
+        expected = Union[str, Type[Model], Model]
+        self.assertEqual(
+            get_type_hints(invalidate)['tables_or_models'], expected
+        )
+        self.assertEqual(
+            get_type_hints(get_last_invalidation)['tables_or_models'], expected
+        )
